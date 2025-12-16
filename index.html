@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP Address Lookup Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 {
+            color: #2c3e50;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        input[type="text"] {
+            width: 300px;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        #result {
+            margin-top: 30px;
+            text-align: left;
+            background: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+        }
+        #result h2 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        pre {
+            background: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>IP Address Lookup</h1>
+        <p>Enter any IPv4 or IPv6 address to get details like location, ISP, timezone, and more.</p>
+        <input type="text" id="ipInput" placeholder="e.g. 8.8.8.8" />
+        <button onclick="lookupIP()">Lookup</button>
+
+        <div id="result">
+            <h2>Results for <span id="ipDisplay"></span></h2>
+            <div id="content"></div>
+        </div>
+    </div>
+
+    <script>
+        async function lookupIP() {
+            const ip = document.getElementById('ipInput').value.trim();
+            if (!ip) {
+                alert('Please enter an IP address');
+                return;
+            }
+
+            const resultDiv = document.getElementById('result');
+            const contentDiv = document.getElementById('content');
+            const ipDisplay = document.getElementById('ipDisplay');
+            
+            resultDiv.style.display = 'none';
+            contentDiv.innerHTML = '<p>Loading...</p>';
+
+            try {
+                // Fetch from freeipapi.com
+                const resp1 = await fetch(`https://free.freeipapi.com/api/json/${ip}`);
+                const data1 = await resp1.json();
+
+                // Fetch from ipwho.is
+                const resp2 = await fetch(`https://ipwho.is/${ip}`);
+                const data2 = await resp2.json();
+
+                if (!resp1.ok || !resp2.ok || data1.error || !data2.success) {
+                    throw new Error('Invalid IP or API error');
+                }
+
+                ipDisplay.textContent = ip;
+                resultDiv.style.display = 'block';
+
+                // Combine and display key information
+                contentDiv.innerHTML = `
+                    <h3>Geolocation</h3>
+                    <p><strong>Country:</strong> ${data1.country_name || data2.country} (${data1.country_code || data2.country_code})</p>
+                    <p><strong>Region/State:</strong> ${data1.region_name || data2.region}</p>
+                    <p><strong>City:</strong> ${data1.city || data2.city}</p>
+                    <p><strong>Latitude/Longitude:</strong> ${data2.latitude || 'N/A'}, ${data2.longitude || 'N/A'}</p>
+                    <p><strong>Postal Code:</strong> ${data1.zip_code || data2.postal || 'N/A'}</p>
+                    <p><strong>Timezone:</strong> ${data2.timezone?.id || 'N/A'} (Offset: ${data2.timezone?.utc || 'N/A'})</p>
+
+                    <h3>Network & ISP</h3>
+                    <p><strong>ISP/Organization:</strong> ${data1.isp || data2.connection?.org || data2.org || 'N/A'}</p>
+                    <p><strong>ASN:</strong> ${data2.connection?.asn || 'N/A'}</p>
+                    <p><strong>Connection Type:</strong> ${data1.connection_type || data2.type || 'N/A'} (e.g., ${data2.connection?.type || 'N/A'})</p>
+
+                    <h3>Other Details</h3>
+                    <p><strong>Currency:</strong> ${data1.currency?.name || 'N/A'} (${data1.currency?.code || 'N/A'})</p>
+                    <p><strong>Is Proxy/VPN/Tor?</strong> ${data2.proxy ? 'Yes' : 'No'}</p>
+
+                    <h3>Raw Data (freeipapi.com)</h3>
+                    <pre>${JSON.stringify(data1, null, 2)}</pre>
+
+                    <h3>Raw Data (ipwho.is)</h3>
+                    <pre>${JSON.stringify(data2, null, 2)}</pre>
+                `;
+            } catch (err) {
+                contentDiv.innerHTML = `<p class="error">Error: ${err.message || 'Failed to fetch data. Check the IP address or try again later.'}</p>`;
+                resultDiv.style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
